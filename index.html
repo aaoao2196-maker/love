@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Для тебя 🌹</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #050208;
+    color: #fff;
+    font-family: 'Courier New', Courier, monospace;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+  }
+  .header {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    padding-top: 24px;
+    font-size: 20px;
+    letter-spacing: 2px;
+    color: #ff85b3;
+    text-shadow: 0 0 12px rgba(255, 60, 130, 0.8);
+  }
+  .terminal {
+    position: relative;
+    z-index: 2;
+    background: rgba(10, 5, 16, 0.72);
+    border-top: 1px solid rgba(255, 105, 180, 0.25);
+    padding: 12px 16px;
+    height: 155px;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #f8bbd0;
+    backdrop-filter: blur(4px);
+  }
+  .terminal-title {
+    color: #ff5286;
+    font-weight: bold;
+    margin-bottom: 6px;
+    font-size: 11px;
+    opacity: 0.9;
+  }
+  #code-box {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .cursor {
+    display: inline-block;
+    width: 7px;
+    height: 13px;
+    background: #ff5286;
+    vertical-align: middle;
+    animation: blink 0.8s infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+</style>
+</head>
+<body>
+
+<div class="header">Для тебя 🌹</div>
+<canvas id="c"></canvas>
+
+<div class="terminal">
+  <div class="terminal-title">● bloom.py — running...</div>
+  <div id="code-box"></div><span class="cursor"></span>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const points = [];
+// Бутон розы (3D параметрическая поверхность)
+const steps = 42;
+for (let i = 0; i <= steps; i++) {
+  const v = i / steps;
+  for (let j = 0; j < 65; j++) {
+    const u = (j / 65) * Math.PI * 2;
+    const petals = 5;
+    const rBase = Math.sin(v * Math.PI) * (0.65 + 0.35 * Math.cos(petals * u + v * 4.5));
+    const r = rBase * (0.3 + 0.7 * v);
+    const x = r * Math.cos(u);
+    const z = r * Math.sin(u);
+    const y = -v * 1.35 + 0.25 * Math.sin(petals * u) * v;
+
+    let color;
+    if (v < 0.35) color = '#ffffff';
+    else if (v < 0.7) color = '#ff69b4';
+    else color = '#ff1744';
+
+    points.push({ x, y: y - 0.15, z, color, size: 1.8 + v * 1.1 });
+  }
+}
+
+// Стебель
+for (let i = 0; i < 90; i++) {
+  const t = i / 90;
+  const y = 0.05 + t * 1.65;
+  const x = Math.sin(t * 3.2) * 0.08;
+  points.push({ x, y, z: 0, color: '#00e676', size: 2.1 });
+}
+
+// Два листика на стебле
+for (let side of [-1, 1]) {
+  const yOffset = side === 1 ? 0.65 : 0.95;
+  for (let i = 0; i < 45; i++) {
+    const u = i / 45;
+    const width = Math.sin(u * Math.PI) * 0.22;
+    for (let w = -1; w <= 1; w += 0.5) {
+      const lx = side * (u * 0.65);
+      const ly = yOffset - u * 0.18 + Math.abs(w) * 0.04;
+      const lz = w * width;
+      points.push({ x: lx, y: ly, z: lz, color: '#00c853', size: 1.7 });
+    }
+  }
+}
+
+let angle = 0;
+function render() {
+  ctx.fillStyle = 'rgba(5, 2, 8, 0.28)';
+  ctx.fillRect(0, 0, W, H);
+
+  angle += 0.016;
+  const cosA = Math.cos(angle);
+  const sinA = Math.sin(angle);
+  const tilt = 0.32;
+  const cosT = Math.cos(tilt);
+  const sinT = Math.sin(tilt);
+
+  const scale = Math.min(W, H) * 0.33;
+  const cx = W / 2;
+  const cy = H * 0.42;
+
+  const projected = [];
+  for (let p of points) {
+    let x1 = p.x * cosA - p.z * sinA;
+    let z1 = p.x * sinA + p.z * cosA;
+    let y1 = p.y * cosT - z1 * sinT;
+    let z2 = p.y * sinT + z1 * cosT;
+const fov = 3.2 / (3.2 + z2);
+    projected.push({
+      sx: cx + x1 * scale * fov,
+      sy: cy + y1 * scale * fov,
+      z: z2,
+      color: p.color,
+      size: p.size * fov
+    });
+  }
+
+  projected.sort((a, b) => b.z - a.z);
+
+  for (let p of projected) {
+    ctx.beginPath();
+    ctx.arc(p.sx, p.sy, p.size, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = p.color;
+    ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+  requestAnimationFrame(render);
+}
+render();
+
+// Бегущий код внизу
+const codeLines = [
+  "import love, beauty, tenderness",
+  "def create_rose(recipient='Ксю'):",
+  "    petals = bloom.generate(layers=5, glow=True)",
+  "    for petal in petals:",
+  "        petal.set_color('#ff4081')",
+  "    return Rose(petals, stem='emerald', for_you=True)",
+  "",
+  "rose = create_rose('Ксю')",
+  "rose.bloom()  # Распускается только для тебя 🌹"
+];
+
+const codeBox = document.getElementById('code-box');
+let lineIdx = 0, charIdx = 0;
+function typeCode() {
+  if (lineIdx < codeLines.length) {
+    const currentLine = codeLines[lineIdx];
+    if (charIdx < currentLine.length) {
+      codeBox.textContent += currentLine[charIdx++];
+      setTimeout(typeCode, 35);
+    } else {
+      codeBox.textContent += '\n';
+      lineIdx++;
+      charIdx = 0;
+      setTimeout(typeCode, 250);
+    }
+  } else {
+    setTimeout(() => {
+      codeBox.textContent = '';
+      lineIdx = 0;
+      charIdx = 0;
+      typeCode();
+    }, 3500);
+  }
+}
+typeCode();
+</script>
+</body>
+</html>
